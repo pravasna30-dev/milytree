@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "milytree": {
+      "command": "npx",
+      "args": ["tsx", "server/mcp/server.ts"],
+      "cwd": "."
+    }
+  }
+}

@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Runtime data (SQLite — contains family data, never commit)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Uploaded photos (preserve the directory but not the contents)
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+*.swo
+
+# Claude Code local-only settings (keep shared settings)
+.claude/settings.local.json
+
+# Vite cache
+.vite/
