@@ -207,6 +207,40 @@ export interface GeoCluster {
   persons: Pick<Person, 'id' | 'firstName' | 'lastName' | 'photoUrl'>[];
 }
 
+// ─── Users / Auth ───────────────────────────────────────────────────────────
+
+export type UserRole = 'admin' | 'write' | 'read';
+
+export const USER_ROLES: readonly UserRole[] = ['admin', 'write', 'read'] as const;
+
+export interface User {
+  id: string;
+  email: string;
+  name?: string;
+  pictureUrl?: string;
+  role: UserRole;
+  linkedPersonId?: string | null;
+  createdAt: string;
+  lastLoginAt?: string | null;
+}
+
+export interface Session {
+  token: string;
+  userId: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+// Express request augmentation — `req.user` is set by requireAuth middleware.
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      user?: User;
+    }
+  }
+}
+
 // ─── API types ──────────────────────────────────────────────────────────────
 
 export interface ApiResponse<T> {

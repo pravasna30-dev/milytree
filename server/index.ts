@@ -1,35 +1,56 @@
 import express from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import personsRouter from './routes/persons.js';
 import relationshipsRouter from './routes/relationships.js';
 import photosRouter from './routes/photos.js';
+import authRouter from './routes/auth.js';
+import adminRouter from './routes/admin.js';
+import { methodBasedRbac } from './auth/rbac.js';
+import { authConfig } from './auth/config.js';
+import { pruneExpiredSessions } from './auth/session.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3001;
 
 const app = express();
 
-// Middleware
-app.use(cors());
+app.use(
+  cors({
+    origin: authConfig.bootstrap.clientUrl,
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
-// Static files — uploaded photos
+// Uploaded photos — public read is fine, photos are referenced by URL.
 app.use('/uploads', express.static(path.join(__dirname, '../public/uploads')));
 
-// API Routes
-app.use('/api/persons', personsRouter);
-app.use('/api/relationships', relationshipsRouter);
-app.use('/api/photos', photosRouter);
+// Auth & current-user routes (no RBAC guard — they have their own).
+app.use('/auth', authRouter);
+app.use('/api', authRouter); // /api/me lives under auth router
 
-// Health check
+// RBAC-protected resource routes.
+// GET=read, POST/PUT/PATCH=write, DELETE=admin.
+app.use('/api/persons', methodBasedRbac(), personsRouter);
+app.use('/api/relationships', methodBasedRbac(), relationshipsRouter);
+app.use('/api/photos', methodBasedRbac(), photosRouter);
+
+// Admin-only.
+app.use('/api/admin', adminRouter);
+
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    authDisabled: authConfig.authDisabled,
+  });
 });
 
-// In production, serve the built frontend
 if (process.env.NODE_ENV === 'production') {
   const clientDist = path.join(__dirname, '../dist');
   app.use(express.static(clientDist));
@@ -38,27 +59,21 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
+// Hourly cleanup of expired sessions.
+setInterval(pruneExpiredSessions, 60 * 60 * 1000).unref();
+
 app.listen(PORT, () => {
   console.log(`\n  🌳 MilyTree API running at http://localhost:${PORT}`);
-  console.log(`     Routes:`);
-  console.log(`       GET    /api/persons`);
-  console.log(`       GET    /api/persons/:id`);
-  console.log(`       POST   /api/persons`);
-  console.log(`       PUT    /api/persons/:id`);
-  console.log(`       DELETE /api/persons/:id`);
-  console.log(`       GET    /api/persons/:id/tree`);
-  console.log(`       GET    /api/persons/:id/relationships`);
-  console.log(`       GET    /api/persons/:id/photos`);
-  console.log(`       GET    /api/persons/:fromId/path/:toId`);
-  console.log(`       GET    /api/persons/search?q=...`);
-  console.log(`       GET    /api/persons/stats`);
-  console.log(`       GET    /api/persons/geo`);
-  console.log(`       GET    /api/persons/map`);
-  console.log(`       GET    /api/relationships`);
-  console.log(`       POST   /api/relationships`);
-  console.log(`       DELETE /api/relationships/:id`);
-  console.log(`       POST   /api/photos/:personId`);
-  console.log(`       DELETE /api/photos/:id\n`);
+  if (authConfig.authDisabled) {
+    console.log(`     ⚠️  AUTH_DISABLED=true — all routes are open. Dev mode only.`);
+  } else {
+    console.log(`     🔐 Google OAuth: ${authConfig.google.callbackUrl}`);
+    if (authConfig.bootstrap.adminEmails.length) {
+      console.log(
+        `     👑 Bootstrap admins: ${authConfig.bootstrap.adminEmails.join(', ')}`
+      );
+    }
+  }
 });
 
 export default app;

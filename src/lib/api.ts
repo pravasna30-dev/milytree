@@ -1,14 +1,31 @@
-import type { Person, Relationship, FamilyTreeNode, GeoCluster, Stats, GraphPath, Photo } from './types';
+import type {
+  Person,
+  Relationship,
+  FamilyTreeNode,
+  GeoCluster,
+  Stats,
+  GraphPath,
+  Photo,
+  User,
+  UserRole,
+} from './types';
 
 const BASE = '/api';
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     ...options,
   });
   const json = await res.json();
-  if (!json.success) throw new Error(json.error || 'API error');
+  if (!json.success) throw new ApiError(res.status, json.error || 'API error');
   return json.data;
 }
 
@@ -64,4 +81,33 @@ export const photos = {
   },
   delete: (id: string) =>
     request<void>(`/photos/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Auth ───────────────────────────────────────────────────────────────────
+
+export const auth = {
+  me: () => request<User | null>('/me'),
+  logout: async () => {
+    const res = await fetch('/auth/logout', { method: 'POST', credentials: 'include' });
+    if (!res.ok) throw new Error('Logout failed');
+  },
+  loginUrl: '/auth/google',
+};
+
+// ─── Admin ──────────────────────────────────────────────────────────────────
+
+export const admin = {
+  listUsers: () => request<User[]>('/admin/users'),
+  setRole: (id: string, role: UserRole) =>
+    request<User>(`/admin/users/${id}/role`, {
+      method: 'PUT',
+      body: JSON.stringify({ role }),
+    }),
+  linkPerson: (id: string, personId: string | null) =>
+    request<User>(`/admin/users/${id}/link`, {
+      method: 'PUT',
+      body: JSON.stringify({ personId }),
+    }),
+  deleteUser: (id: string) =>
+    request<void>(`/admin/users/${id}`, { method: 'DELETE' }),
 };

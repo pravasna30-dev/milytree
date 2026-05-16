@@ -113,6 +113,26 @@ const SCHEMA_SQL = `
       uploaded_at           TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- Users (auth subjects — Gmail accounts with assigned roles)
+    CREATE TABLE IF NOT EXISTS users (
+      id                    TEXT PRIMARY KEY,
+      email                 TEXT NOT NULL UNIQUE,
+      name                  TEXT,
+      picture_url           TEXT,
+      role                  TEXT NOT NULL DEFAULT 'read' CHECK(role IN ('admin','write','read')),
+      linked_person_id      TEXT REFERENCES persons(id) ON DELETE SET NULL,
+      created_at            TEXT NOT NULL DEFAULT (datetime('now')),
+      last_login_at         TEXT
+    );
+
+    -- Sessions (server-side state for HTTP-only cookies)
+    CREATE TABLE IF NOT EXISTS sessions (
+      token                 TEXT PRIMARY KEY,
+      user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at            TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at            TEXT NOT NULL
+    );
+
     -- Indexes
     CREATE INDEX IF NOT EXISTS idx_relationships_from ON relationships(from_person_id);
     CREATE INDEX IF NOT EXISTS idx_relationships_to ON relationships(to_person_id);
@@ -121,6 +141,9 @@ const SCHEMA_SQL = `
     CREATE INDEX IF NOT EXISTS idx_persons_name ON persons(first_name, last_name);
     CREATE INDEX IF NOT EXISTS idx_persons_country ON persons(country_of_birth);
     CREATE INDEX IF NOT EXISTS idx_persons_birth ON persons(date_of_birth);
+    CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 `;
 
 function initSchema(db: Database.Database): void {

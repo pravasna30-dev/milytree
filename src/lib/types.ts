@@ -100,3 +100,16 @@ export interface GraphPath {
   nodes: Person[];
   edges: Relationship[];
 }
+
+export type UserRole = 'admin' | 'write' | 'read';
+
+export interface User {
+  id: string;
+  email: string;
+  name?: string;
+  pictureUrl?: string;
+  role: UserRole;
+  linkedPersonId?: string | null;
+  createdAt: string;
+  lastLoginAt?: string | null;
+}
